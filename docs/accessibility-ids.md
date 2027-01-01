@@ -117,3 +117,36 @@
 | `-fakeCamera YES` | Только на симуляторе: «Снять фото» подставляет нарисованную картинку |
 
 В Appium аргументы передаются через `processArguments`.
+
+## Android
+
+Идентификаторы те же, в коде они собраны в `android/app/src/main/java/com/kkllchkv/courier/screens/Ids.kt`. Но лежат они в `resource-id`, а не в `accessibility id`. На Android `accessibility id` это `content-desc`, а его читает вслух TalkBack, поэтому технические имена туда не кладут.
+
+В Appium элемент находят так:
+
+```python
+driver.find_element(AppiumBy.ANDROID_UIAUTOMATOR, 'new UiSelector().resourceId("login.login")')
+```
+
+Обычный поиск по `id` допишет к имени `com.kkllchkv.courier:id/` и ничего не найдёт. Это отключает настройка `appium:settings[disableIdLocatorAutocompletion]` со значением `true`, после неё работает и `AppiumBy.ID`.
+
+| Что | Как на Android |
+| --- | --- |
+| Текст и поля заказа | Значение в `text`. У `order.customer` это «Мария». Подпись «Клиент» стоит рядом отдельным элементом без идентификатора |
+| `orders.row.<id>` | Номер, адрес и статус через запятую в `content-desc`, `text` пустой |
+| Кнопки | Идентификатор, `enabled` и нажатие у самой кнопки, а надпись у вложенного в неё элемента |
+| `login.password` | В `text` видны точки вместо пароля |
+| `order.photoDraft` | `content-desc` «Фото доставки» |
+
+Есть только на Android:
+
+| Идентификатор | Элемент |
+| --- | --- |
+| `order.back` | Кнопка «Назад» на экране заказа |
+| `orders.logoutCancel` | Кнопка «Остаться» в вопросе при выходе |
+
+`failure.*`, `orders.logoutConfirm` и `orders.logoutCancel` находятся в диалоге. Пока он открыт, элементов экрана под ним в дереве нет.
+
+Свои окна система рисует сама: камеру, галерею и запрос доступа. Кнопки запроса: `com.android.permissioncontroller:id/permission_allow_foreground_only_button` и `permission_deny_button`.
+
+Параметры запуска: [stage-5-android.md](stage-5-android.md#4-параметры-запуска).

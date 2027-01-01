@@ -62,9 +62,7 @@ jobs:
       # Annotations are public, logs need a GitHub sign-in.
       - name: Explain the failure
         if: ${{ failure() }}
-        run: |
-          grep -hE '^e: |^w: .*error|FAILED|Error:|went wrong|^> ' out/*.log | grep -v '^> Task .*[a-z]$' | head -15 |
-            while IFS= read -r line; do echo "::error::$line"; done
+        run: python3 android/smoke/explain.py out/build.log out/smoke.log
 
       - name: Collect screenshots
         if: ${{ !cancelled() }}
