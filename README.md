@@ -6,7 +6,7 @@
 | --- | --- |
 | `android/` | Приложение для Android: Kotlin и Jetpack Compose, Android 9 и новее. Тот же путь курьера |
 | `backend/` | Go, только стандартная библиотека. Данные в памяти: перезапуск возвращает исходные |
-| `ios/` | Приложение для iOS: SwiftUI, iOS 17 и новее. Вход, заказы, смена статуса, фото и работа без связи |
+| `ios/` | Приложение для iOS: SwiftUI, iOS 17 и новее. Вход, заказы, смена статуса, фото, работа без связи, ссылки, расстояние до клиента и пуши на симуляторе |
 | `docs/openapi.yaml` | Контракт API и коды ошибок |
 | [docs/rules.md](docs/rules.md) | Правила заказа, повторов и сессий простыми словами |
 | [docs/risks.md](docs/risks.md) | Риски приложения и как их воспроизвести |
@@ -14,6 +14,7 @@
 | [docs/stage-0-ios.md](docs/stage-0-ios.md) | Приложение для iOS: сборка, подпись, логи |
 | [docs/stage-1-ios.md](docs/stage-1-ios.md) | Приложение для iOS: вход и заказы вместе с бэкендом |
 | [docs/stage-3-ios.md](docs/stage-3-ios.md) | Приложение для iOS: доставка, фото и очередь без связи |
+| [docs/stage-6-ios.md](docs/stage-6-ios.md) | Приложение для iOS: ссылки, геопозиция и пуши |
 | [docs/stage-1-backend.md](docs/stage-1-backend.md) | Бэкенд руками: команды от входа до доставки |
 | [docs/stage-5-android.md](docs/stage-5-android.md) | Приложение для Android: запуск, отличия от iOS, проверки |
 

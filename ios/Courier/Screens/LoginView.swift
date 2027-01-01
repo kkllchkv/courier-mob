@@ -15,6 +15,7 @@ struct LoginView: View {
 
     var body: some View {
         Form {
+            LinkRefusedSection(router: router)
             Section {
                 Text("Курьер")
                     .font(.largeTitle.bold())

@@ -43,11 +43,6 @@ struct CourierApp: App {
             .onChange(of: session.session?.courier.id, initial: true) { _, id in
                 if let id { router.signedIn(id) }
             }
-            .alert("Ссылка не подходит", isPresented: $router.isLinkRefused) {
-                Button("Понятно") {}.accessibilityIdentifier(AccessibilityID.Link.dismiss)
-            } message: {
-                Text("Приложение не знает, что по ней открыть.")
-            }
             .task {
                 for await path in NWPathMonitor() where path.status == .satisfied { outbox.sync() }
             }

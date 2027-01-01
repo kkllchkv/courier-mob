@@ -23,6 +23,7 @@ struct OrdersView: View {
     var body: some View {
         NavigationStack(path: $router.path) {
             List {
+                LinkRefusedSection(router: router)
                 if let error = loader.error {
                     ErrorRow(error: error, messageID: ID.error, retryID: ID.retry, loader: loader)
                 }

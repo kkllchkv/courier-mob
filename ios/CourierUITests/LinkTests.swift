@@ -16,9 +16,8 @@ final class LinkTests: AppTestCase {
         try await signIn(app)
         waitFor(find(app, "order.number"), "value == %@", "K-0002")
 
-        // Another order over the open one.
-        app.launchArguments = ["-baseURL", server]
-        app.open(URL(string: "courier://orders/o-1")!)
+        // The app is running: another order replaces the open one.
+        openWhileRunning("courier://orders/o-1")
         waitFor(find(app, "order.number"), "value == %@", "K-0001")
 
         scrollTo(app, "order.distanceAllow")
@@ -30,13 +29,22 @@ final class LinkTests: AppTestCase {
         waitFor(find(app, "order.distance"), "value == %@", "110 м")
 
         // Another courier's order looks like a missing one.
-        app.open(URL(string: "courier://orders/o-3")!)
+        openWhileRunning("courier://orders/o-3")
         XCTAssertTrue(find(app, "order.error").waitForExistence(timeout: timeout))
 
+        // `open` of an application always starts it anew.
+        app.launchArguments = ["-baseURL", server]
         app.open(URL(string: "courier://customers/1")!)
-        XCTAssertTrue(find(app, "link.dismiss").waitForExistence(timeout: timeout))
+        XCTAssertTrue(find(app, "link.refused").waitForExistence(timeout: timeout))
         screenshot("12-link-refused")
         find(app, "link.dismiss").tap()
         XCTAssertTrue(find(app, "link.dismiss").waitForNonExistence(timeout: timeout))
+    }
+
+    private func openWhileRunning(_ link: String) {
+        XCUIDevice.shared.system.open(URL(string: link)!)
+        // iOS may ask whether to open the app.
+        let confirm = springboard.buttons["Open"]
+        if confirm.waitForExistence(timeout: 10) { confirm.tap() }
     }
 }

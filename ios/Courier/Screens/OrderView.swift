@@ -17,6 +17,7 @@ struct OrderView: View {
 
     var body: some View {
         List {
+            LinkRefusedSection(router: router)
             if let error = loader.error {
                 ErrorRow(error: error, messageID: ID.error, retryID: ID.retry, loader: loader)
             }

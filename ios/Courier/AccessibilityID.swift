@@ -68,6 +68,7 @@ enum AccessibilityID {
     }
 
     enum Link {
+        static let refused = "link.refused"
         static let dismiss = "link.dismiss"
     }
 
