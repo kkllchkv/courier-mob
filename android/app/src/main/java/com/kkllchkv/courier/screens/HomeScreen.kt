@@ -24,9 +24,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.kkllchkv.courier.AppModel
 import com.kkllchkv.courier.api.Order
@@ -134,13 +137,18 @@ private fun OrderRow(order: Order, isPending: Boolean, open: () -> Unit) {
     ).joinToString()
     Card(
         onClick = open,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(Ids.Orders.row(order.id))
-            .semantics { contentDescription = summary },
+        // One element without children. Otherwise Android moves the description to a child without the identifier.
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
+            testTag = Ids.Orders.row(order.id)
+            contentDescription = summary
+            role = Role.Button
+            onClick {
+                open()
+                true
+            }
+        },
     ) {
-        // The description above already has all of this.
-        Column(Modifier.padding(16.dp).clearAndSetSemantics {}) {
+        Column(Modifier.padding(16.dp)) {
             Text(order.number, style = MaterialTheme.typography.titleMedium)
             Text(order.address)
             Text(order.status.title, color = MaterialTheme.colorScheme.onSurfaceVariant)
