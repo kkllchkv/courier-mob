@@ -19,6 +19,9 @@ enum AccessibilityID {
         static let error = "orders.error"
         static let retry = "orders.retry"
         static let logout = "orders.logout"
+        static let logoutConfirm = "orders.logoutConfirm"
+        static let queue = "orders.queue"
+        static let queueSend = "orders.queueSend"
         static func row(_ orderID: String) -> String { "orders.row.\(orderID)" }
     }
 
@@ -40,5 +43,28 @@ enum AccessibilityID {
         static let version = "order.version"
         static let createdAt = "order.createdAt"
         static let updatedAt = "order.updatedAt"
+        static let pending = "order.pending"
+        static let actionError = "order.actionError"
+        static let accept = "order.accept"
+        static let pickUp = "order.pickUp"
+        static let deliver = "order.deliver"
+        static let fail = "order.fail"
+        static let camera = "order.camera"
+        static let library = "order.library"
+        static let photoDraft = "order.photoDraft"
+        static let cameraDenied = "order.cameraDenied"
+        static let openSettings = "order.openSettings"
+    }
+
+    enum Failure {
+        static let reason = "failure.reason"
+        static let submit = "failure.submit"
+        static let cancel = "failure.cancel"
+        static func suggestion(_ number: Int) -> String { "failure.suggestion.\(number)" }
+    }
+
+    enum Rejection {
+        static func message(_ orderID: String) -> String { "rejection.message.\(orderID)" }
+        static func dismiss(_ orderID: String) -> String { "rejection.dismiss.\(orderID)" }
     }
 }

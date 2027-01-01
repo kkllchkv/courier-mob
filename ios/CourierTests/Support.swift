@@ -18,9 +18,11 @@ func errorBody(_ code: String) -> String {
     #"{"error":{"code":"\#(code)","message":"text"}}"#
 }
 
-func orderBody(status: String = "assigned", createdAt: String = "2027-01-01T03:39:41.233059Z") -> String {
+func orderBody(
+    id: String = "o-1", status: String = "assigned", version: Int = 1, createdAt: String = "2027-01-01T03:39:41.233059Z"
+) -> String {
     """
-    {"id":"o-1","number":"K-0001","status":"\(status)","version":1,"customer":"Мария","phone":"+70000000001",
+    {"id":"\(id)","number":"K-0001","status":"\(status)","version":\(version),"customer":"Мария","phone":"+70000000001",
     "address":"ул. Примерная, 1","lat":55.7558,"lon":37.6173,"comment":"Домофон 12","has_photo":false,
     "created_at":"\(createdAt)","updated_at":"2027-01-01T03:39:41Z"}
     """

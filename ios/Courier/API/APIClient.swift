@@ -38,6 +38,31 @@ struct APIClient: Sendable {
         try decode(try await send(request("GET", "v1/orders/\(id)", token: token)))
     }
 
+    /// Repeating it with the same key is safe: the server does the change once.
+    func changeStatus(_ action: PendingAction, token: String) async throws -> Order {
+        struct Body: Encodable {
+            let status: OrderStatus
+            let version: Int
+            let reason: String?
+        }
+        var request = request("POST", "v1/orders/\(action.orderID)/status", token: token)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(action.id, forHTTPHeaderField: "Idempotency-Key")
+        // Sorted, so that a retry has the same body.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        request.httpBody = try encoder.encode(
+            Body(status: action.status, version: action.version, reason: action.reason))
+        return try decode(try await send(request))
+    }
+
+    func uploadPhoto(_ jpeg: Data, for orderID: String, token: String) async throws -> Order {
+        var request = request("PUT", "v1/orders/\(orderID)/photo", token: token)
+        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        request.httpBody = jpeg
+        return try decode(try await send(request))
+    }
+
     private func request(_ method: String, _ path: String, token: String? = nil) -> URLRequest {
         var request = URLRequest(url: baseURL.appending(path: path))
         request.httpMethod = method
@@ -58,7 +83,8 @@ struct APIClient: Sendable {
         }
         guard let http = response as? HTTPURLResponse else { throw APIError.badResponse }
         guard (200..<300).contains(http.statusCode) else {
-            let body = try? JSONDecoder().decode(ErrorBody.self, from: data)
+            let body = try? Self.decoder.decode(ErrorBody.self, from: data)
+            if body?.error.code == "version_conflict", let order = body?.order { throw APIError.conflict(order) }
             throw APIError.server(status: http.statusCode, code: body?.error.code)
         }
         return data
@@ -75,9 +101,10 @@ struct APIClient: Sendable {
     private struct ErrorBody: Decodable {
         struct Detail: Decodable { let code: String }
         let error: Detail
+        let order: Order?
     }
 
-    private static var decoder: JSONDecoder {
+    static var decoder: JSONDecoder {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         decoder.dateDecodingStrategy = .custom { decoder in
