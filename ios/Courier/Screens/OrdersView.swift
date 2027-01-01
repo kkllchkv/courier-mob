@@ -16,32 +16,32 @@ struct OrdersView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                ErrorBanner(messageID: ID.error, retryID: ID.retry, loader: loader)
-                List {
-                    ForEach(outbox.rejections) {
-                        RejectionSection(rejection: $0, outbox: outbox, showsNumber: true)
-                    }
-                    if !outbox.actions.isEmpty { QueueSection(outbox: outbox) }
-                    if let orders = loader.value?.map({ outbox.current($0) }) {
-                        if orders.isEmpty {
-                            Text("Заказов пока нет")
-                                .accessibilityIdentifier(ID.empty)
-                        }
-                        ForEach(orders) { order in
-                            NavigationLink(value: order.id) { OrderRow(order: order, isPending: outbox.hasActions(for: order.id)) }
-                                .accessibilityIdentifier(ID.row(order.id))
-                        }
-                    } else if loader.error == nil {
-                        ProgressView("Загружаем заказы…")
-                            .frame(maxWidth: .infinity)
-                            .accessibilityIdentifier(ID.loading)
-                    }
+            List {
+                if let error = loader.error {
+                    ErrorRow(error: error, messageID: ID.error, retryID: ID.retry, loader: loader)
                 }
-                .accessibilityIdentifier(ID.list)
-                // A task of its own: SwiftUI cancels the refresh when the list redraws.
-                .refreshable { await Task { await loader.load() }.value }
+                ForEach(outbox.rejections) {
+                    RejectionSection(rejection: $0, outbox: outbox, showsNumber: true)
+                }
+                if !outbox.actions.isEmpty { QueueSection(outbox: outbox) }
+                if let orders = loader.value?.map({ outbox.current($0) }) {
+                    if orders.isEmpty {
+                        Text("Заказов пока нет")
+                            .accessibilityIdentifier(ID.empty)
+                    }
+                    ForEach(orders) { order in
+                        NavigationLink(value: order.id) { OrderRow(order: order, isPending: outbox.hasActions(for: order.id)) }
+                            .accessibilityIdentifier(ID.row(order.id))
+                    }
+                } else if loader.error == nil {
+                    ProgressView("Загружаем заказы…")
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier(ID.loading)
+                }
             }
+            .accessibilityIdentifier(ID.list)
+            // A task of its own: SwiftUI cancels the refresh when the list redraws.
+            .refreshable { await Task { await loader.load() }.value }
             .navigationTitle("Заказы")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: String.self) { OrderView(outbox: outbox, id: $0) }
@@ -50,7 +50,7 @@ struct OrdersView: View {
                     Button("Выйти") {
                         if outbox.actions.isEmpty { logOut() } else { isLeaving = true }
                     }
-                    .accessibilityIdentifier(ID.logout)
+                        .accessibilityIdentifier(ID.logout)
                 }
             }
             .alert("Есть неотправленные действия", isPresented: $isLeaving) {
@@ -114,26 +114,20 @@ private struct OrderRow: View {
     }
 }
 
-/// Stays above the list. As a row of the list it ended up out of sight after a failed refresh.
-struct ErrorBanner<Value: Sendable>: View {
+struct ErrorRow<Value: Sendable>: View {
+    let error: APIError
     let messageID: String
     let retryID: String
     let loader: Loader<Value>
 
     var body: some View {
-        if let error = loader.error {
-            VStack(alignment: .leading) {
-                Label(error.message, systemImage: "exclamationmark.triangle")
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier(messageID)
-                Button("Повторить") { Task { await loader.load() } }
-                    .buttonStyle(.bordered)
-                    .disabled(loader.isLoading)
-                    .accessibilityIdentifier(retryID)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .background(.bar)
+        Section {
+            Label(error.message, systemImage: "exclamationmark.triangle")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier(messageID)
+            Button("Повторить") { Task { await loader.load() } }
+                .disabled(loader.isLoading)
+                .accessibilityIdentifier(retryID)
         }
     }
 }
