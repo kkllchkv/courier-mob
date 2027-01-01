@@ -25,6 +25,7 @@ final class Router {
             isLinkRefused = true
             return
         }
+        isLinkRefused = false
         switch link {
         case .orders: path = []
         case .order(let id): path = [id]
