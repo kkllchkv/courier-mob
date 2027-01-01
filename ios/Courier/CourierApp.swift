@@ -5,6 +5,10 @@ import SwiftUI
 struct CourierApp: App {
     @State private var session: SessionModel
     @State private var outbox: Outbox
+    @State private var router: Router
+    @State private var push: PushModel
+    @State private var location = LocationModel()
+    @State private var wasInBackground = false
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -19,6 +23,9 @@ struct CourierApp: App {
         )
         _session = State(initialValue: session)
         _outbox = State(initialValue: Outbox(session: session, store: .standard))
+        let router = Router(session: session)
+        _router = State(initialValue: router)
+        _push = State(initialValue: PushModel(router: router))
     }
 
     var body: some Scene {
@@ -26,17 +33,35 @@ struct CourierApp: App {
             Group {
                 if let current = session.session {
                     // A new id per session, so one courier never sees another's screens.
-                    OrdersView(session: session, outbox: outbox).id(current.token)
+                    OrdersView(session: session, outbox: outbox, router: router, push: push, location: location)
+                        .id(current.token)
                 } else {
-                    LoginView(session: session)
+                    LoginView(session: session, router: router)
                 }
+            }
+            .onOpenURL { router.open($0) }
+            .onChange(of: session.session?.courier.id, initial: true) { _, id in
+                if let id { router.signedIn(id) }
+            }
+            .alert("Ссылка не подходит", isPresented: $router.isLinkRefused) {
+                Button("Понятно") {}.accessibilityIdentifier(AccessibilityID.Link.dismiss)
+            } message: {
+                Text("Приложение не знает, что по ней открыть.")
             }
             .task {
                 for await path in NWPathMonitor() where path.status == .satisfied { outbox.sync() }
             }
         }
         .onChange(of: phase) {
-            if phase == .active { outbox.sync() }
+            if phase == .background { wasInBackground = true }
+            guard phase == .active else { return }
+            outbox.sync()
+            Task { await push.refresh() }
+            // A notification may have come meanwhile, and the courier opened the app by its icon.
+            if wasInBackground {
+                wasInBackground = false
+                router.reload()
+            }
         }
     }
 }

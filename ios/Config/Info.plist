@@ -4,6 +4,17 @@
 <dict>
 	<key>CourierBaseURL</key>
 	<string>$(COURIER_BASE_URL)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>courier</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
@@ -13,5 +24,7 @@
 	<string>Камера нужна, чтобы снять фото доставленного заказа.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Приложение подключается к учебному серверу в вашей сети.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Геопозиция нужна, чтобы показать расстояние до клиента. Она не сохраняется и не отправляется.</string>
 </dict>
 </plist>

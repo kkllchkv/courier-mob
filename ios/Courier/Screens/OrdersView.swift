@@ -3,19 +3,25 @@ import SwiftUI
 struct OrdersView: View {
     let session: SessionModel
     let outbox: Outbox
+    @Bindable var router: Router
+    let push: PushModel
+    let location: LocationModel
     @State private var isLeaving = false
     @State private var loader: Loader<[Order]>
 
     private typealias ID = AccessibilityID.Orders
 
-    init(session: SessionModel, outbox: Outbox) {
+    init(session: SessionModel, outbox: Outbox, router: Router, push: PushModel, location: LocationModel) {
         self.session = session
         self.outbox = outbox
+        self.router = router
+        self.push = push
+        self.location = location
         _loader = State(initialValue: Loader { try await outbox.orders() })
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $router.path) {
             List {
                 if let error = loader.error {
                     ErrorRow(error: error, messageID: ID.error, retryID: ID.retry, loader: loader)
@@ -38,13 +44,17 @@ struct OrdersView: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier(ID.loading)
                 }
+                PushSection(push: push)
             }
             .accessibilityIdentifier(ID.list)
             // A task of its own: SwiftUI cancels the refresh when the list redraws.
             .refreshable { await Task { await loader.load() }.value }
             .navigationTitle("Заказы")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: String.self) { OrderView(outbox: outbox, id: $0) }
+            .navigationDestination(for: String.self) { id in
+                // A link can replace one order with another: without an id the old one stays on the screen.
+                OrderView(outbox: outbox, router: router, location: location, id: id).id(id)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Выйти") {
@@ -63,10 +73,16 @@ struct OrdersView: View {
             .onAppear { Task { await loader.load() } }
         }
         .onChange(of: outbox.revision) { Task { await loader.load() } }
-        .task { outbox.sync() }
+        .onChange(of: router.reloads) { Task { await loader.load() } }
+        .task {
+            outbox.sync()
+            await push.refresh()
+        }
     }
 
     private func logOut() {
+        router.signedOut()
+        push.clearDelivered()
         Task { await session.logOut() }
     }
 }
