@@ -1,0 +1,189 @@
+openapi: 3.0.3
+info:
+  title: Courier API
+  version: 0.1.0
+  description: |
+    Учебный бэкенд приложения курьера.
+    Статусы: assigned -> accepted -> picked_up -> delivered | failed.
+    Отменить заказ (cancelled) может только диспетчер.
+    Маршруты /test/* работают только с флагом -test-api и описаны в README.
+servers:
+  - url: http://127.0.0.1:8080
+security:
+  - bearer: []
+paths:
+  /healthz:
+    get:
+      security: []
+      responses:
+        "200": {description: Сервис работает}
+  /v1/auth/login:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login: {type: string}
+                password: {type: string}
+      responses:
+        "200":
+          description: Вход выполнен
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, expires_at, courier]
+                properties:
+                  access_token: {type: string}
+                  expires_at: {type: string, format: date-time}
+                  courier:
+                    type: object
+                    required: [id, name]
+                    properties:
+                      id: {type: string}
+                      name: {type: string}
+        "401": {$ref: "#/components/responses/Error"}
+  /v1/auth/logout:
+    post:
+      responses:
+        "204": {description: Сессия завершена}
+        "401": {$ref: "#/components/responses/Error"}
+  /v1/orders:
+    get:
+      parameters:
+        - name: status
+          in: query
+          schema: {$ref: "#/components/schemas/Status"}
+      responses:
+        "200":
+          description: Заказы текущего курьера
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orders]
+                properties:
+                  orders:
+                    type: array
+                    items: {$ref: "#/components/schemas/Order"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+  /v1/orders/{id}:
+    parameters: [{$ref: "#/components/parameters/OrderId"}]
+    get:
+      responses:
+        "200": {$ref: "#/components/responses/Order"}
+        "401": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /v1/orders/{id}/status:
+    parameters: [{$ref: "#/components/parameters/OrderId"}]
+    post:
+      description: |
+        version должна совпадать с версией заказа на сервере, иначе 409 с актуальным заказом.
+        Повтор с тем же Idempotency-Key и телом возвращает первый успешный ответ.
+        Отклонённый запрос ключ не занимает.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, version]
+              properties:
+                status: {$ref: "#/components/schemas/Status"}
+                version: {type: integer}
+                reason: {type: string, description: Обязательна для failed}
+      responses:
+        "200": {$ref: "#/components/responses/Order"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /v1/orders/{id}/photo:
+    parameters: [{$ref: "#/components/parameters/OrderId"}]
+    put:
+      description: До 5 МБ, только в статусе picked_up. Версию заказа не меняет.
+      requestBody:
+        required: true
+        content:
+          image/jpeg: {schema: {type: string, format: binary}}
+          image/png: {schema: {type: string, format: binary}}
+      responses:
+        "200": {$ref: "#/components/responses/Order"}
+        "401": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "413": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+    get:
+      responses:
+        "200":
+          description: Фото доставки
+          content:
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/png: {schema: {type: string, format: binary}}
+        "401": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  parameters:
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string}
+  responses:
+    Order:
+      description: Заказ
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Order"}
+    Error:
+      description: Ошибка. Клиент выбирает поведение по error.code
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+              order: {$ref: "#/components/schemas/Order"}
+  schemas:
+    Status:
+      type: string
+      enum: [assigned, accepted, picked_up, delivered, failed, cancelled]
+    Order:
+      type: object
+      required: [id, number, status, version, customer, phone, address, lat, lon, comment, has_photo, created_at, updated_at]
+      properties:
+        id: {type: string}
+        number: {type: string}
+        status: {$ref: "#/components/schemas/Status"}
+        version: {type: integer}
+        customer: {type: string}
+        phone: {type: string}
+        address: {type: string}
+        lat: {type: number}
+        lon: {type: number}
+        comment: {type: string}
+        failure_reason: {type: string}
+        has_photo: {type: boolean}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
