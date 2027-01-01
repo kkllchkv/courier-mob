@@ -24,11 +24,16 @@ for path in glob.glob("android/*/build/**/TEST-*.xml", recursive=True):
             ours = [line for line in stack[1:] if "courier" in line]
             annotate(case.get("name"), "\n".join(stack[:1] + ours[:6]))
 
-# What was on the screen at that moment.
-for path in glob.glob("android/smoke/build/outputs/**/failed-*.xml", recursive=True):
+# What was on the screens, as Appium would see it. The moment of a failure also goes to the annotations.
+for path in sorted(glob.glob("android/smoke/build/outputs/**/*.xml", recursive=True)):
+    name = path.rsplit("/", 1)[-1]
+    if name.startswith("TEST-"):
+        continue
     seen = []
     for node in ET.parse(path).iter("node"):
         parts = [node.get("resource-id"), node.get("text"), node.get("content-desc")]
-        if any(parts):
+        if any(parts) and node.get("package") != "com.android.systemui":
             seen.append(" | ".join(part or "" for part in parts) + ("" if node.get("enabled") == "true" else " | off"))
-    annotate("Screen of " + path.rsplit("/", 1)[-1], "\n".join(seen[:40]))
+    print(f"--- {name}", *seen, sep="\n")
+    if name.startswith("failed-"):
+        annotate("Screen of " + name, "\n".join(seen[:40]))

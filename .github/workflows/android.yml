@@ -60,8 +60,8 @@ jobs:
           script: ./gradlew :smoke:connectedDebugAndroidTest > ../out/smoke.log 2>&1 || { adb logcat -d > ../out/logcat.log; exit 1; }
 
       # Annotations are public, logs need a GitHub sign-in.
-      - name: Explain the failure
-        if: ${{ failure() }}
+      - name: Explain the result
+        if: ${{ !cancelled() }}
         run: python3 android/smoke/explain.py out/build.log out/smoke.log
 
       - name: Collect screenshots
