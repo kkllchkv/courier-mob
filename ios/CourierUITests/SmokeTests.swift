@@ -123,14 +123,19 @@ final class SmokeTests: XCTestCase {
     /// There may be no offer: that depends on the iOS version and the settings.
     private func closePasswordOffer(_ app: XCUIApplication) async throws {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for _ in 0..<15 {
-            for button in [app.buttons["Not Now"], springboard.buttons["Not Now"]] where button.exists {
-                button.tap()
-                XCTAssertTrue(button.waitForNonExistence(timeout: timeout))
+        var seen = false
+        for _ in 0..<30 {
+            let offer = [app.buttons["Not Now"], springboard.buttons["Not Now"]].first { $0.exists }
+            if let offer {
+                seen = true
+                // A tap while the window is still moving in does nothing, so it is repeated.
+                if offer.isHittable { offer.tap() }
+            } else if seen {
                 return
             }
             try await Task.sleep(for: .seconds(1))
         }
+        XCTAssertFalse(seen, "the offer to save the password does not close")
     }
 
     private func tapWhenEnabled(_ element: XCUIElement) {
