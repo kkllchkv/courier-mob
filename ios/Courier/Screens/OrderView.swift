@@ -12,21 +12,21 @@ struct OrderView: View {
     }
 
     var body: some View {
-        List {
-            if let error = loader.error {
-                ErrorRow(error: error, messageID: ID.error, retryID: ID.retry, loader: loader)
+        VStack(spacing: 0) {
+            ErrorBanner(messageID: ID.error, retryID: ID.retry, loader: loader)
+            List {
+                if let order = loader.value.map({ outbox.current($0) }) {
+                    OrderActions(order: order, outbox: outbox)
+                    details(order)
+                } else if loader.error == nil {
+                    ProgressView("Загружаем заказ…")
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier(ID.loading)
+                }
             }
-            if let order = loader.value.map({ outbox.current($0) }) {
-                OrderActions(order: order, outbox: outbox)
-                details(order)
-            } else if loader.error == nil {
-                ProgressView("Загружаем заказ…")
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier(ID.loading)
-            }
+            .accessibilityIdentifier(ID.list)
+            .refreshable { await Task { await loader.load() }.value }
         }
-        .accessibilityIdentifier(ID.list)
-        .refreshable { await Task { await loader.load() }.value }
         .navigationTitle(loader.value?.number ?? "Заказ")
         .navigationBarTitleDisplayMode(.inline)
         .task { await loader.load() }

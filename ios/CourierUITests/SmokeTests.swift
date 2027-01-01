@@ -48,6 +48,7 @@ final class SmokeTests: XCTestCase {
                 thenHoldForDuration: 0.5
             )
         XCTAssertTrue(find(app, "orders.error").waitForExistence(timeout: timeout))
+        XCTAssertTrue(find(app, "orders.retry").isHittable, "the error is out of sight")
         XCTAssertTrue(first.exists, "a failed refresh hid the orders")
         screenshot("4-refresh-error")
         find(app, "orders.retry").tap()
