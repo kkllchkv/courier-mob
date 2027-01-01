@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.24"
+          cache: false
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      BUNDLE_ID: com.kkllchkv.courier
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+
+      - name: Build
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          mkdir -p out
+          xcodebuild build \
+            -project ios/Courier.xcodeproj \
+            -scheme Courier \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tee out/build.log
+          cp -R build/Build/Products/Debug-iphonesimulator/Courier.app out/
+          ditto -c -k --keepParent out/Courier.app out/Courier.app.zip
+          plutil -p out/Courier.app/Info.plist
+
+      - name: Boot simulator
+        timeout-minutes: 8
+        run: |
+          # The iPhone Duo is skipped: it has two screens.
+          UDID=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[] | select(.key | endswith("iOS-27-2")) | .value[]
+             | select(.name | test("^iPhone") and (test("Duo") | not))][0].udid // empty')
+          test -n "$UDID" || { xcrun simctl list devices available; exit 1; }
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Launch and check
+        timeout-minutes: 5
+        run: |
+          xcrun simctl install "$UDID" out/Courier.app
+          PID=$(xcrun simctl launch "$UDID" "$BUNDLE_ID" | awk '{print $NF}')
+          echo "pid $PID"
+          sleep 10
+          xcrun simctl io "$UDID" screenshot out/home.png
+          # Simulator apps are ordinary processes of the host.
+          ps -p "$PID" -o pid=,comm= | grep Courier
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: courier-ios-simulator
+          path: |
+            out/Courier.app.zip
+            out/home.png
+            out/build.log
+          if-no-files-found: warn

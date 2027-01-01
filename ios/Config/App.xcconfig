@@ -1,0 +1,6 @@
+// Общие настройки приложения. Личная команда разработчика лежит в Local.xcconfig, он не попадает в git.
+PRODUCT_BUNDLE_IDENTIFIER = com.kkllchkv.courier
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+#include? "Local.xcconfig"

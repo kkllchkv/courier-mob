@@ -1,0 +1,2 @@
+// Скопируйте в Local.xcconfig и подставьте свой Team ID. Нужен только для запуска на iPhone.
+DEVELOPMENT_TEAM = XXXXXXXXXX
