@@ -32,6 +32,7 @@ final class SmokeTests: XCTestCase {
         password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "courier-1\n")
         XCTAssertTrue(find(app, "orders.row.o-1").waitForExistence(timeout: timeout))
         XCTAssertTrue(find(app, "orders.row.o-2").exists)
+        try await closePasswordOffer(app)
         XCTAssertFalse(find(app, "orders.row.o-3").exists, "another courier's order is visible")
         screenshot("3-orders")
 
@@ -83,6 +84,7 @@ final class SmokeTests: XCTestCase {
         find(app, "login.password").tap()
         find(app, "login.password").typeText("courier-1\n")
         XCTAssertTrue(find(app, "orders.row.o-1").waitForExistence(timeout: timeout))
+        try await closePasswordOffer(app)
         find(app, "orders.row.o-1").tap()
         XCTAssertTrue(find(app, "order.accept").waitForExistence(timeout: timeout))
 
@@ -115,6 +117,20 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(row.label.contains("Доставлен"), row.label)
         XCTAssertFalse(row.label.contains("Ждёт"), row.label)
         screenshot("9-delivered")
+    }
+
+    /// iOS offers to save the password a few seconds after the login. Until it is closed, taps miss the app.
+    /// There may be no offer: that depends on the iOS version and the settings.
+    private func closePasswordOffer(_ app: XCUIApplication) async throws {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<15 {
+            for button in [app.buttons["Not Now"], springboard.buttons["Not Now"]] where button.exists {
+                button.tap()
+                XCTAssertTrue(button.waitForNonExistence(timeout: timeout))
+                return
+            }
+            try await Task.sleep(for: .seconds(1))
+        }
     }
 
     private func tapWhenEnabled(_ element: XCUIElement) {
