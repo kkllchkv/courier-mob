@@ -72,6 +72,61 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(find(app, "login.submit").waitForExistence(timeout: timeout))
     }
 
+    /// The server fails, the app is closed, and the actions still arrive.
+    func testDeliveryThroughTheQueue() async throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-baseURL", server, "-resetSession", "YES", "-fakeCamera", "YES"]
+        app.launch()
+        XCTAssertTrue(find(app, "login.login").waitForExistence(timeout: timeout))
+        find(app, "login.login").tap()
+        find(app, "login.login").typeText("anna")
+        find(app, "login.password").tap()
+        find(app, "login.password").typeText("courier-1\n")
+        XCTAssertTrue(find(app, "orders.row.o-1").waitForExistence(timeout: timeout))
+        find(app, "orders.row.o-1").tap()
+        XCTAssertTrue(find(app, "order.accept").waitForExistence(timeout: timeout))
+
+        try await control("faults", #"{"status":503,"count":1000}"#)
+        find(app, "order.accept").tap()
+        XCTAssertTrue(find(app, "order.pending").waitForExistence(timeout: timeout))
+        tapWhenEnabled(find(app, "order.pickUp"))
+        XCTAssertTrue(find(app, "order.camera").waitForExistence(timeout: timeout))
+        XCTAssertFalse(find(app, "order.deliver").isEnabled, "delivered without a photo")
+        tapWhenEnabled(find(app, "order.camera"))
+        XCTAssertTrue(find(app, "order.photoDraft").waitForExistence(timeout: timeout))
+        screenshot("6-photo")
+        scrollTo(app, "order.deliver")
+        tapWhenEnabled(find(app, "order.deliver"))
+        XCTAssertTrue(find(app, "order.camera").waitForNonExistence(timeout: timeout))
+        screenshot("7-delivered-offline")
+
+        app.terminate()
+        app.launchArguments = ["-baseURL", server]
+        app.launch()
+        XCTAssertTrue(find(app, "orders.queue").waitForExistence(timeout: timeout))
+        XCTAssertTrue(find(app, "orders.queue").label.contains("3"))
+        screenshot("8-queue-after-restart")
+
+        // One last fault, so that the button or the retry sends the rest.
+        try await control("faults", #"{"status":503,"count":1}"#)
+        XCTAssertTrue(find(app, "orders.queue").waitForNonExistence(timeout: timeout * 2))
+        let row = find(app, "orders.row.o-1")
+        XCTAssertTrue(row.waitForExistence(timeout: timeout))
+        XCTAssertTrue(row.label.contains("Доставлен"), row.label)
+        XCTAssertFalse(row.label.contains("Ждёт"), row.label)
+        screenshot("9-delivered")
+    }
+
+    private func tapWhenEnabled(_ element: XCUIElement) {
+        let enabled = expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: element)
+        wait(for: [enabled], timeout: timeout)
+        element.tap()
+    }
+
+    private func scrollTo(_ app: XCUIApplication, _ id: String) {
+        for _ in 0..<5 where !find(app, id).isHittable { app.swipeUp() }
+    }
+
     /// Calls a /test route of the backend.
     private func control(_ path: String, _ body: String = "") async throws {
         var request = URLRequest(url: URL(string: "\(server)/test/\(path)")!)

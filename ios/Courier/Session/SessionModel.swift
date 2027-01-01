@@ -59,6 +59,14 @@ final class SessionModel {
         try await authorized { try await $0.order(id, token: $1) }
     }
 
+    func changeStatus(_ action: PendingAction) async throws -> Order {
+        try await authorized { try await $0.changeStatus(action, token: $1) }
+    }
+
+    func uploadPhoto(_ jpeg: Data, for orderID: String) async throws -> Order {
+        try await authorized { try await $0.uploadPhoto(jpeg, for: orderID, token: $1) }
+    }
+
     private func authorized<T: Sendable>(
         _ call: @Sendable (APIClient, String) async throws -> T
     ) async throws -> T {

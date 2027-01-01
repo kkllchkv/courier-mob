@@ -1,12 +1,14 @@
 import SwiftUI
 
 struct OrderView: View {
+    private let outbox: Outbox
     @State private var loader: Loader<Order>
 
     private typealias ID = AccessibilityID.Order
 
-    init(session: SessionModel, id: String) {
-        _loader = State(initialValue: Loader { try await session.order(id) })
+    init(outbox: Outbox, id: String) {
+        self.outbox = outbox
+        _loader = State(initialValue: Loader { try await outbox.order(id) })
     }
 
     var body: some View {
@@ -14,7 +16,8 @@ struct OrderView: View {
             if let error = loader.error {
                 ErrorRow(error: error, messageID: ID.error, retryID: ID.retry, loader: loader)
             }
-            if let order = loader.value {
+            if let order = loader.value.map({ outbox.current($0) }) {
+                OrderActions(order: order, outbox: outbox)
                 details(order)
             } else if loader.error == nil {
                 ProgressView("Загружаем заказ…")
@@ -27,6 +30,7 @@ struct OrderView: View {
         .navigationTitle(loader.value?.number ?? "Заказ")
         .navigationBarTitleDisplayMode(.inline)
         .task { await loader.load() }
+        .onChange(of: outbox.revision) { Task { await loader.load() } }
     }
 
     @ViewBuilder
