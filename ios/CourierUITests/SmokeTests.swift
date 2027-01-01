@@ -1,0 +1,86 @@
+import XCTest
+
+/// One pass through the app against a real backend started with -test-api.
+@MainActor
+final class SmokeTests: XCTestCase {
+    private let server = ProcessInfo.processInfo.environment["COURIER_BASE_URL"] ?? "http://127.0.0.1:8080"
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        try await control("reset")
+    }
+
+    func testLoginListAndOrder() async throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-baseURL", server, "-resetSession", "YES"]
+        app.launch()
+
+        let login = find(app, "login.login")
+        XCTAssertTrue(login.waitForExistence(timeout: 30))
+        screenshot("1-login")
+        login.tap()
+        login.typeText("anna")
+        find(app, "login.password").tap()
+        find(app, "login.password").typeText("wrong\n")
+        XCTAssertTrue(find(app, "login.error").waitForExistence(timeout: 20))
+        screenshot("2-login-error")
+
+        let password = find(app, "login.password")
+        password.tap()
+        password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "courier-1\n")
+        XCTAssertTrue(find(app, "orders.row.o-1").waitForExistence(timeout: 20))
+        XCTAssertTrue(find(app, "orders.row.o-2").exists)
+        XCTAssertFalse(find(app, "orders.row.o-3").exists, "another courier's order is visible")
+        screenshot("3-orders")
+
+        // A failed refresh keeps the list, "retry" brings the new status.
+        try await control("orders/o-2/cancel")
+        try await control("faults", #"{"status":503,"count":1}"#)
+        let first = find(app, "orders.row.o-1")
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+        XCTAssertTrue(find(app, "orders.error").waitForExistence(timeout: 20))
+        XCTAssertTrue(first.exists, "a failed refresh hid the orders")
+        screenshot("4-refresh-error")
+        find(app, "orders.retry").tap()
+        XCTAssertTrue(find(app, "orders.error").waitForNonExistence(timeout: 20))
+        XCTAssertTrue(find(app, "orders.row.o-2").label.contains("Отменён"))
+
+        // The session survives a restart.
+        app.terminate()
+        app.launchArguments = ["-baseURL", server]
+        app.launch()
+        XCTAssertTrue(find(app, "orders.row.o-1").waitForExistence(timeout: 20))
+
+        find(app, "orders.row.o-1").tap()
+        let customer = find(app, "order.customer")
+        XCTAssertTrue(customer.waitForExistence(timeout: 20))
+        XCTAssertEqual(customer.label, "Клиент")
+        XCTAssertEqual(customer.value as? String, "Мария")
+        screenshot("5-order")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        find(app, "orders.logout").tap()
+        XCTAssertTrue(find(app, "login.submit").waitForExistence(timeout: 20))
+    }
+
+    /// Calls a /test route of the backend.
+    private func control(_ path: String, _ body: String = "") async throws {
+        var request = URLRequest(url: URL(string: "\(server)/test/\(path)")!)
+        request.httpMethod = "POST"
+        request.httpBody = Data(body.utf8)
+        let (_, response) = try await URLSession.shared.data(for: request)
+        XCTAssertTrue((200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0), path)
+    }
+
+    private func find(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func screenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

@@ -3,4 +3,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.kkllchkv.courier
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 
+// Адрес бэкенда. $() нужен, потому что // начинает комментарий.
+COURIER_BASE_URL = http:/$()/127.0.0.1:8080
+
 #include? "Local.xcconfig"

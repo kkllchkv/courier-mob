@@ -1,2 +1,7 @@
-// Скопируйте в Local.xcconfig и подставьте свой Team ID. Нужен только для запуска на iPhone.
+// Скопируйте в Local.xcconfig. Этот файл не попадает в git.
+
+// Team ID, нужен только для запуска на iPhone.
 DEVELOPMENT_TEAM = XXXXXXXXXX
+
+// Адрес бэкенда на Mac в домашней сети, нужен для iPhone. Вместо // пишите /$()/
+// COURIER_BASE_URL = http:/$()/192.168.1.10:8080

@@ -1,8 +1,44 @@
 /// Identifiers for UI tests. The list is a contract: docs/accessibility-ids.md.
 enum AccessibilityID {
-    enum Home {
-        static let title = "home.title"
-        static let message = "home.message"
-        static let version = "home.version"
+    enum Login {
+        static let title = "login.title"
+        static let notice = "login.notice"
+        static let login = "login.login"
+        static let password = "login.password"
+        static let error = "login.error"
+        static let submit = "login.submit"
+        static let progress = "login.progress"
+        static let server = "login.server"
+        static let version = "login.version"
+    }
+
+    enum Orders {
+        static let list = "orders.list"
+        static let loading = "orders.loading"
+        static let empty = "orders.empty"
+        static let error = "orders.error"
+        static let retry = "orders.retry"
+        static let logout = "orders.logout"
+        static func row(_ orderID: String) -> String { "orders.row.\(orderID)" }
+    }
+
+    enum Order {
+        static let list = "order.list"
+        static let loading = "order.loading"
+        static let error = "order.error"
+        static let retry = "order.retry"
+        static let number = "order.number"
+        static let status = "order.status"
+        static let failureReason = "order.failureReason"
+        static let photo = "order.photo"
+        static let customer = "order.customer"
+        static let phone = "order.phone"
+        static let address = "order.address"
+        static let coordinates = "order.coordinates"
+        static let comment = "order.comment"
+        static let id = "order.id"
+        static let version = "order.version"
+        static let createdAt = "order.createdAt"
+        static let updatedAt = "order.updatedAt"
     }
 }

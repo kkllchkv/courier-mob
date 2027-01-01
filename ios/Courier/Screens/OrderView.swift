@@ -1,0 +1,87 @@
+import SwiftUI
+
+struct OrderView: View {
+    @State private var loader: Loader<Order>
+
+    private typealias ID = AccessibilityID.Order
+
+    init(session: SessionModel, id: String) {
+        _loader = State(initialValue: Loader { try await session.order(id) })
+    }
+
+    var body: some View {
+        List {
+            if let error = loader.error {
+                ErrorRow(error: error, messageID: ID.error, retryID: ID.retry, loader: loader)
+            }
+            if let order = loader.value {
+                details(order)
+            } else if loader.error == nil {
+                ProgressView("Загружаем заказ…")
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier(ID.loading)
+            }
+        }
+        .accessibilityIdentifier(ID.list)
+        .refreshable { await Task { await loader.load() }.value }
+        .navigationTitle(loader.value?.number ?? "Заказ")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await loader.load() }
+    }
+
+    @ViewBuilder
+    private func details(_ order: Order) -> some View {
+        Section {
+            Field("Номер", order.number, ID.number)
+            Field("Статус", order.status.title, ID.status, symbol: order.status.symbol)
+            if let reason = order.failureReason {
+                Field("Причина", reason, ID.failureReason)
+            }
+            Field("Фото", order.hasPhoto ? "Есть" : "Нет", ID.photo)
+        }
+        Section("Доставка") {
+            Field("Клиент", order.customer, ID.customer)
+            Field("Телефон", order.phone, ID.phone)
+            Field("Адрес", order.address, ID.address)
+            Field("Координаты", "\(order.lat), \(order.lon)", ID.coordinates)
+            Field("Комментарий", order.comment.isEmpty ? "Нет" : order.comment, ID.comment)
+        }
+        Section("Служебное") {
+            Field("ID", order.id, ID.id)
+            Field("Версия", String(order.version), ID.version)
+            Field("Создан", order.createdAt.formatted(Self.dateStyle), ID.createdAt)
+            Field("Изменён", order.updatedAt.formatted(Self.dateStyle), ID.updatedAt)
+        }
+    }
+
+    private static let dateStyle = Date.FormatStyle(date: .numeric, time: .standard)
+}
+
+/// A caption with a value. Tests read the caption from the label and the text from the value.
+private struct Field: View {
+    let title: String
+    let text: String
+    let id: String
+    let symbol: String?
+
+    init(_ title: String, _ text: String, _ id: String, symbol: String? = nil) {
+        self.title = title
+        self.text = text
+        self.id = id
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack {
+                if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+                Text(text)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(title)
+        .accessibilityValue(text)
+        .accessibilityIdentifier(id)
+    }
+}

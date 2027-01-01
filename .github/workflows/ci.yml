@@ -30,7 +30,7 @@ jobs:
 
   ios:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       BUNDLE_ID: com.kkllchkv.courier
     steps:
@@ -41,24 +41,19 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
 
-      - name: Build
-        timeout-minutes: 15
-        run: |
-          set -o pipefail
-          mkdir -p out
-          xcodebuild build \
-            -project ios/Courier.xcodeproj \
-            -scheme Courier \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO | tee out/build.log
-          cp -R build/Build/Products/Debug-iphonesimulator/Courier.app out/
-          ditto -c -k --keepParent out/Courier.app out/Courier.app.zip
-          plutil -p out/Courier.app/Info.plist
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.24"
+          cache: false
 
-      - name: Boot simulator
-        timeout-minutes: 8
+      - name: Start backend
+        run: |
+          mkdir -p out
+          (cd backend && go build -o ../out/courier-api ./cmd/courier-api)
+          nohup out/courier-api -test-api > out/backend.log 2>&1 &
+          curl -sS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/healthz
+
+      - name: Start simulator
         run: |
           # The iPhone Duo is skipped: it has two screens.
           UDID=$(xcrun simctl list devices available --json | jq -r '
@@ -66,18 +61,56 @@ jobs:
              | select(.name | test("^iPhone") and (test("Duo") | not))][0].udid // empty')
           test -n "$UDID" || { xcrun simctl list devices available; exit 1; }
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$UDID" -b
+          # It boots while the app is being built.
+          xcrun simctl boot "$UDID"
 
-      - name: Launch and check
-        timeout-minutes: 10
+      # Signed to run locally: without a signature the app cannot use the Keychain.
+      - name: Build
+        timeout-minutes: 15
         run: |
-          xcrun simctl install "$UDID" out/Courier.app
-          PID=$(xcrun simctl launch "$UDID" "$BUNDLE_ID" | awk '{print $NF}')
-          echo "pid $PID"
-          sleep 10
-          xcrun simctl io "$UDID" screenshot out/home.png
-          # Simulator apps are ordinary processes of the host.
-          ps -p "$PID" -o pid=,comm= | grep Courier
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project ios/Courier.xcodeproj \
+            -scheme Courier \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build | tee out/build.log
+          cp -R build/Build/Products/Debug-iphonesimulator/Courier.app out/
+          rm -rf out/Courier.app/PlugIns
+          ditto -c -k --keepParent out/Courier.app out/Courier.app.zip
+
+      # The first launch on a fresh simulator is slow, so it is kept out of the tests.
+      - name: First launch
+        timeout-minutes: 12
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Courier.app
+          xcrun simctl launch "$UDID" "$BUNDLE_ID"
+
+      - name: Test
+        timeout-minutes: 15
+        env:
+          TEST_RUNNER_COURIER_BASE_URL: http://127.0.0.1:8080
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project ios/Courier.xcodeproj \
+            -scheme Courier \
+            -destination "id=$UDID" \
+            -derivedDataPath build \
+            -parallel-testing-enabled NO \
+            -resultBundlePath out/tests.xcresult | tee out/test.log
+
+      - name: Collect screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          test -d out/tests.xcresult || exit 0
+          xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/raw
+          mkdir -p out/screenshots
+          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' out/raw/manifest.json |
+            while IFS=$'\t' read -r file name; do
+              case "$file" in *.png) cp "out/raw/$file" "out/screenshots/${name%%_*}.png" ;; esac
+            done
+          ls out/screenshots
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -85,6 +118,6 @@ jobs:
           name: courier-ios-simulator
           path: |
             out/Courier.app.zip
-            out/home.png
-            out/build.log
+            out/screenshots
+            out/*.log
           if-no-files-found: warn
