@@ -2,16 +2,7 @@ import XCTest
 
 /// One pass through the app against a real backend started with -test-api.
 @MainActor
-final class SmokeTests: XCTestCase {
-    /// Simulators on GitHub are slow.
-    private let timeout: TimeInterval = 60
-    private let server = ProcessInfo.processInfo.environment["COURIER_BASE_URL"] ?? "http://127.0.0.1:8080"
-
-    override func setUp() async throws {
-        continueAfterFailure = false
-        try await control("reset")
-    }
-
+final class SmokeTests: AppTestCase {
     func testLoginListAndOrder() async throws {
         let app = XCUIApplication()
         app.launchArguments = ["-baseURL", server, "-resetSession", "YES"]
@@ -117,54 +108,5 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(row.label.contains("Доставлен"), row.label)
         XCTAssertFalse(row.label.contains("Ждёт"), row.label)
         screenshot("9-delivered")
-    }
-
-    /// iOS offers to save the password a few seconds after the login. Until it is closed, taps miss the app.
-    /// There may be no offer: that depends on the iOS version and the settings.
-    private func closePasswordOffer(_ app: XCUIApplication) async throws {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        var seen = false
-        for _ in 0..<30 {
-            let offer = [app.buttons["Not Now"], springboard.buttons["Not Now"]].first { $0.exists }
-            if let offer {
-                seen = true
-                // A tap while the window is still moving in does nothing, so it is repeated.
-                if offer.isHittable { offer.tap() }
-            } else if seen {
-                return
-            }
-            try await Task.sleep(for: .seconds(1))
-        }
-        XCTAssertFalse(seen, "the offer to save the password does not close")
-    }
-
-    private func tapWhenEnabled(_ element: XCUIElement) {
-        let enabled = expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: element)
-        wait(for: [enabled], timeout: timeout)
-        element.tap()
-    }
-
-    private func scrollTo(_ app: XCUIApplication, _ id: String) {
-        for _ in 0..<5 where !find(app, id).isHittable { app.swipeUp() }
-    }
-
-    /// Calls a /test route of the backend.
-    private func control(_ path: String, _ body: String = "") async throws {
-        var request = URLRequest(url: URL(string: "\(server)/test/\(path)")!)
-        request.httpMethod = "POST"
-        request.httpBody = Data(body.utf8)
-        let (_, response) = try await URLSession.shared.data(for: request)
-        XCTAssertTrue((200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0), path)
-    }
-
-    private func find(_ app: XCUIApplication, _ id: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: id).firstMatch
-    }
-
-    private func screenshot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

@@ -3,6 +3,7 @@ enum AccessibilityID {
     enum Login {
         static let title = "login.title"
         static let notice = "login.notice"
+        static let link = "login.link"
         static let login = "login.login"
         static let password = "login.password"
         static let error = "login.error"
@@ -22,6 +23,9 @@ enum AccessibilityID {
         static let logoutConfirm = "orders.logoutConfirm"
         static let queue = "orders.queue"
         static let queueSend = "orders.queueSend"
+        static let pushAllow = "orders.pushAllow"
+        static let pushDenied = "orders.pushDenied"
+        static let pushSettings = "orders.pushSettings"
         static func row(_ orderID: String) -> String { "orders.row.\(orderID)" }
     }
 
@@ -38,6 +42,13 @@ enum AccessibilityID {
         static let phone = "order.phone"
         static let address = "order.address"
         static let coordinates = "order.coordinates"
+        static let distance = "order.distance"
+        static let distanceAllow = "order.distanceAllow"
+        static let distanceLoading = "order.distanceLoading"
+        static let distanceError = "order.distanceError"
+        static let distanceApproximate = "order.distanceApproximate"
+        static let distanceDenied = "order.distanceDenied"
+        static let distanceSettings = "order.distanceSettings"
         static let comment = "order.comment"
         static let id = "order.id"
         static let version = "order.version"
@@ -54,6 +65,10 @@ enum AccessibilityID {
         static let photoDraft = "order.photoDraft"
         static let cameraDenied = "order.cameraDenied"
         static let openSettings = "order.openSettings"
+    }
+
+    enum Link {
+        static let dismiss = "link.dismiss"
     }
 
     enum Failure {

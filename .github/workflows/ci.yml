@@ -98,7 +98,27 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build \
             -parallel-testing-enabled NO \
+            -skip-testing:CourierUITests/PushTests \
             -resultBundlePath out/tests.xcresult | tee out/test.log
+
+      # A test cannot send a push to its own simulator, so a loop outside does it.
+      - name: Test pushes
+        timeout-minutes: 10
+        env:
+          TEST_RUNNER_COURIER_BASE_URL: http://127.0.0.1:8080
+          TEST_RUNNER_COURIER_PUSHES: "1"
+        run: |
+          set -o pipefail
+          ios/push-loop.sh "$UDID" > out/push.log 2>&1 &
+          trap 'kill %1' EXIT
+          xcodebuild test-without-building \
+            -project ios/Courier.xcodeproj \
+            -scheme Courier \
+            -destination "id=$UDID" \
+            -derivedDataPath build \
+            -parallel-testing-enabled NO \
+            -only-testing:CourierUITests/PushTests \
+            -resultBundlePath out/push.xcresult | tee -a out/test.log
 
       # Annotations are public, logs need a GitHub sign-in.
       - name: Explain the failure
@@ -111,13 +131,15 @@ jobs:
       - name: Collect screenshots
         if: ${{ !cancelled() }}
         run: |
-          test -d out/tests.xcresult || exit 0
-          xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/raw
           mkdir -p out/screenshots
-          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' out/raw/manifest.json |
-            while IFS=$'\t' read -r file name; do
-              case "$file" in *.png) cp "out/raw/$file" "out/screenshots/${name%%_*}.png" ;; esac
-            done
+          for result in tests push; do
+            test -d "out/$result.xcresult" || continue
+            xcrun xcresulttool export attachments --path "out/$result.xcresult" --output-path "out/raw-$result"
+            jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "out/raw-$result/manifest.json" |
+              while IFS=$'\t' read -r file name; do
+                case "$file" in *.png) cp "out/raw-$result/$file" "out/screenshots/${name%%_*}.png" ;; esac
+              done
+          done
           ls out/screenshots
 
       - uses: actions/upload-artifact@v7

@@ -2,12 +2,16 @@ import SwiftUI
 
 struct OrderView: View {
     private let outbox: Outbox
+    private let router: Router
+    private let location: LocationModel
     @State private var loader: Loader<Order>
 
     private typealias ID = AccessibilityID.Order
 
-    init(outbox: Outbox, id: String) {
+    init(outbox: Outbox, router: Router, location: LocationModel, id: String) {
         self.outbox = outbox
+        self.router = router
+        self.location = location
         _loader = State(initialValue: Loader { try await outbox.order(id) })
     }
 
@@ -31,6 +35,14 @@ struct OrderView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await loader.load() }
         .onChange(of: outbox.revision) { Task { await loader.load() } }
+        .onChange(of: router.reloads) { Task { await loader.load() } }
+        .task(id: needsLocation) { if needsLocation { await location.watch() } }
+    }
+
+    /// The way to a closed order is of no use, so the position is not asked for.
+    private var needsLocation: Bool {
+        guard let order = loader.value.map({ outbox.current($0) }) else { return false }
+        return order.hasCoordinates && !order.status.isFinal
     }
 
     @ViewBuilder
@@ -48,6 +60,7 @@ struct OrderView: View {
             Field("Телефон", order.phone, ID.phone)
             Field("Адрес", order.address, ID.address)
             Field("Координаты", "\(order.lat), \(order.lon)", ID.coordinates)
+            if needsLocation { DistanceRows(order: order, location: location) }
             Field("Комментарий", order.comment.isEmpty ? "Нет" : order.comment, ID.comment)
         }
         Section("Служебное") {
@@ -62,7 +75,7 @@ struct OrderView: View {
 }
 
 /// A caption with a value. Tests read the caption from the label and the text from the value.
-private struct Field: View {
+struct Field: View {
     let title: String
     let text: String
     let id: String

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LoginView: View {
     let session: SessionModel
+    let router: Router
 
     @State private var login = ""
     @State private var password = ""
@@ -23,6 +24,10 @@ struct LoginView: View {
                     Label(notice, systemImage: "info.circle")
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier(ID.notice)
+                }
+                if !router.path.isEmpty {
+                    Text("После входа откроется заказ")
+                        .accessibilityIdentifier(ID.link)
                 }
             }
             .listRowSeparator(.hidden)
