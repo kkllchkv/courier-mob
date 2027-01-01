@@ -40,7 +40,13 @@ final class SmokeTests: XCTestCase {
         try await control("faults", #"{"status":503,"count":1}"#)
         let first = find(app, "orders.row.o-1")
         first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+            .press(
+                forDuration: 0.1,
+                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)),
+                // A fast drag on a slow simulator starts with a jump, and the list then does not refresh.
+                withVelocity: .slow,
+                thenHoldForDuration: 0.5
+            )
         XCTAssertTrue(find(app, "orders.error").waitForExistence(timeout: timeout))
         XCTAssertTrue(first.exists, "a failed refresh hid the orders")
         screenshot("4-refresh-error")
