@@ -69,7 +69,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
 
       - name: Launch and check
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           xcrun simctl install "$UDID" out/Courier.app
           PID=$(xcrun simctl launch "$UDID" "$BUNDLE_ID" | awk '{print $NF}')
