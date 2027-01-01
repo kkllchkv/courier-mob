@@ -1,0 +1,8 @@
+{
+  "Simulator Target Bundle": "com.kkllchkv.courier",
+  "aps": {
+    "alert": {"title": "Новый заказ", "body": "K-0001 ждёт вас"},
+    "sound": "default"
+  },
+  "link": "courier://orders/o-1"
+}

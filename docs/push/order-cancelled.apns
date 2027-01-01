@@ -1,0 +1,8 @@
+{
+  "Simulator Target Bundle": "com.kkllchkv.courier",
+  "aps": {
+    "alert": {"title": "Заказ отменён", "body": "K-0002 отменил диспетчер"},
+    "sound": "default"
+  },
+  "link": "courier://orders/o-2"
+}
