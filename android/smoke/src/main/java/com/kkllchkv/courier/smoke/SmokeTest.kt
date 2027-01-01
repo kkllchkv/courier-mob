@@ -179,6 +179,16 @@ class SmokeTest {
         device.pressBack()
         find("order.camera")
         gone("order.cameraDenied")
+
+        tap("order.camera")
+        wait(By.res("com.android.camera2:id/shutter_button").enabled(true)).click()
+        wait(By.res("com.android.camera2:id/done_button")).click()
+        find("order.photoDraft")
+        snapshot("15-real-photo")
+        scrollTo("order.deliver")
+        tap("order.deliver")
+        gone("order.pending")
+        assertEquals("Доставлен", scrollTo("order.status").text)
     }
 
     private fun logIn(extras: String = "") {
