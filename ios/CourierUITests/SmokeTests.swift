@@ -3,6 +3,8 @@ import XCTest
 /// One pass through the app against a real backend started with -test-api.
 @MainActor
 final class SmokeTests: XCTestCase {
+    /// Simulators on GitHub are slow.
+    private let timeout: TimeInterval = 60
     private let server = ProcessInfo.processInfo.environment["COURIER_BASE_URL"] ?? "http://127.0.0.1:8080"
 
     override func setUp() async throws {
@@ -16,19 +18,19 @@ final class SmokeTests: XCTestCase {
         app.launch()
 
         let login = find(app, "login.login")
-        XCTAssertTrue(login.waitForExistence(timeout: 30))
+        XCTAssertTrue(login.waitForExistence(timeout: timeout))
         screenshot("1-login")
         login.tap()
         login.typeText("anna")
         find(app, "login.password").tap()
         find(app, "login.password").typeText("wrong\n")
-        XCTAssertTrue(find(app, "login.error").waitForExistence(timeout: 20))
+        XCTAssertTrue(find(app, "login.error").waitForExistence(timeout: timeout))
         screenshot("2-login-error")
 
         let password = find(app, "login.password")
         password.tap()
         password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "courier-1\n")
-        XCTAssertTrue(find(app, "orders.row.o-1").waitForExistence(timeout: 20))
+        XCTAssertTrue(find(app, "orders.row.o-1").waitForExistence(timeout: timeout))
         XCTAssertTrue(find(app, "orders.row.o-2").exists)
         XCTAssertFalse(find(app, "orders.row.o-3").exists, "another courier's order is visible")
         screenshot("3-orders")
@@ -39,29 +41,29 @@ final class SmokeTests: XCTestCase {
         let first = find(app, "orders.row.o-1")
         first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
-        XCTAssertTrue(find(app, "orders.error").waitForExistence(timeout: 20))
+        XCTAssertTrue(find(app, "orders.error").waitForExistence(timeout: timeout))
         XCTAssertTrue(first.exists, "a failed refresh hid the orders")
         screenshot("4-refresh-error")
         find(app, "orders.retry").tap()
-        XCTAssertTrue(find(app, "orders.error").waitForNonExistence(timeout: 20))
+        XCTAssertTrue(find(app, "orders.error").waitForNonExistence(timeout: timeout))
         XCTAssertTrue(find(app, "orders.row.o-2").label.contains("Отменён"))
 
         // The session survives a restart.
         app.terminate()
         app.launchArguments = ["-baseURL", server]
         app.launch()
-        XCTAssertTrue(find(app, "orders.row.o-1").waitForExistence(timeout: 20))
+        XCTAssertTrue(find(app, "orders.row.o-1").waitForExistence(timeout: timeout))
 
         find(app, "orders.row.o-1").tap()
         let customer = find(app, "order.customer")
-        XCTAssertTrue(customer.waitForExistence(timeout: 20))
+        XCTAssertTrue(customer.waitForExistence(timeout: timeout))
         XCTAssertEqual(customer.label, "Клиент")
         XCTAssertEqual(customer.value as? String, "Мария")
         screenshot("5-order")
 
         app.navigationBars.buttons.firstMatch.tap()
         find(app, "orders.logout").tap()
-        XCTAssertTrue(find(app, "login.submit").waitForExistence(timeout: 20))
+        XCTAssertTrue(find(app, "login.submit").waitForExistence(timeout: timeout))
     }
 
     /// Calls a /test route of the backend.

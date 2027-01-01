@@ -53,17 +53,6 @@ jobs:
           nohup out/courier-api -test-api > out/backend.log 2>&1 &
           curl -sS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/healthz
 
-      - name: Start simulator
-        run: |
-          # The iPhone Duo is skipped: it has two screens.
-          UDID=$(xcrun simctl list devices available --json | jq -r '
-            [.devices | to_entries[] | select(.key | endswith("iOS-27-2")) | .value[]
-             | select(.name | test("^iPhone") and (test("Duo") | not))][0].udid // empty')
-          test -n "$UDID" || { xcrun simctl list devices available; exit 1; }
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          # It boots while the app is being built.
-          xcrun simctl boot "$UDID"
-
       # Signed to run locally: without a signature the app cannot use the Keychain.
       - name: Build
         timeout-minutes: 15
@@ -78,11 +67,22 @@ jobs:
           rm -rf out/Courier.app/PlugIns
           ditto -c -k --keepParent out/Courier.app out/Courier.app.zip
 
+      # After the build: together they slow each other down several times.
+      - name: Start simulator
+        timeout-minutes: 10
+        run: |
+          # The iPhone Duo is skipped: it has two screens.
+          UDID=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[] | select(.key | endswith("iOS-27-2")) | .value[]
+             | select(.name | test("^iPhone") and (test("Duo") | not))][0].udid // empty')
+          test -n "$UDID" || { xcrun simctl list devices available; exit 1; }
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$UDID" -b
+
       # The first launch on a fresh simulator is slow, so it is kept out of the tests.
       - name: First launch
         timeout-minutes: 12
         run: |
-          xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Courier.app
           xcrun simctl launch "$UDID" "$BUNDLE_ID"
 
@@ -99,6 +99,14 @@ jobs:
             -derivedDataPath build \
             -parallel-testing-enabled NO \
             -resultBundlePath out/tests.xcresult | tee out/test.log
+
+      # Annotations are public, logs need a GitHub sign-in.
+      - name: Explain the failure
+        if: ${{ failure() }}
+        run: |
+          test -f out/test.log || exit 0
+          grep -E 'error:|✘' out/test.log | head -8 | while IFS= read -r line; do echo "::error::$line"; done
+          echo "::error::Last steps:%0A$(grep -E '^ +t = ' out/test.log | tail -25 | awk '{printf "%s%%0A", $0}')"
 
       - name: Collect screenshots
         if: ${{ !cancelled() }}
