@@ -6,6 +6,33 @@ info:
     Учебный бэкенд приложения курьера.
     Статусы: assigned -> accepted -> picked_up -> delivered | failed.
     Отменить заказ (cancelled) может только диспетчер.
+    Для delivered сначала нужно фото, для failed нужна причина.
+    Правила простыми словами: docs/rules.md.
+
+    Коды ошибок (error.code):
+
+    | HTTP | Код | Когда |
+    | --- | --- | --- |
+    | 400 | bad_request | Тело не JSON, в нём лишнее поле, неизвестный статус или фото не дочиталось |
+    | 400 | idempotency_key_required | Нет Idempotency-Key или он длиннее 128 символов |
+    | 401 | invalid_credentials | Неверный логин или пароль |
+    | 401 | unauthorized | Нет токена, он неизвестен или сессия завершена |
+    | 401 | token_expired | Срок токена истёк. Следующий запрос с ним получит уже unauthorized |
+    | 404 | order_not_found | Заказа нет или он принадлежит другому курьеру |
+    | 404 | courier_not_found | Только в /test/orders: нет такого курьера |
+    | 404 | photo_not_found | У заказа ещё нет фото |
+    | 409 | version_conflict | Заказ на сервере изменился. В поле order лежит актуальный заказ |
+    | 413 | photo_too_large | Фото больше 5 МБ |
+    | 415 | unsupported_photo | Содержимое файла не JPEG и не PNG |
+    | 422 | idempotency_key_reused | Ключ уже использован для другого запроса |
+    | 422 | invalid_transition | Из текущего статуса нельзя перейти в этот |
+    | 422 | photo_required | delivered без фото |
+    | 422 | reason_required | failed без причины |
+    | 422 | photo_not_allowed | Фото отправлено не в статусе picked_up |
+    | 500 | internal | Непредвиденная ошибка сервера |
+    | 400-599 | injected_fault | Ошибка включена через /test/faults |
+
+    Неизвестный путь и неверный метод отвечают 404 и 405 обычным текстом, без error.code.
     Маршруты /test/* работают только с флагом -test-api и описаны в README.
 servers:
   - url: http://127.0.0.1:8080
@@ -47,6 +74,7 @@ paths:
                     properties:
                       id: {type: string}
                       name: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
   /v1/auth/logout:
     post:
@@ -87,6 +115,8 @@ paths:
         version должна совпадать с версией заказа на сервере, иначе 409 с актуальным заказом.
         Повтор с тем же Idempotency-Key и телом возвращает первый успешный ответ.
         Отклонённый запрос ключ не занимает.
+        Для delivered сначала загрузите фото, иначе 422 photo_required.
+        Для failed передайте reason, иначе 422 reason_required.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -104,7 +134,15 @@ paths:
                 version: {type: integer}
                 reason: {type: string, description: Обязательна для failed}
       responses:
-        "200": {$ref: "#/components/responses/Order"}
+        "200":
+          description: Заказ с новым статусом или первый ответ на повтор
+          headers:
+            Idempotent-Replayed:
+              description: Есть только в ответе на повтор, значение всегда true
+              schema: {type: string, enum: ["true"]}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Order"}
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
@@ -113,7 +151,7 @@ paths:
   /v1/orders/{id}/photo:
     parameters: [{$ref: "#/components/parameters/OrderId"}]
     put:
-      description: До 5 МБ, только в статусе picked_up. Версию заказа не меняет.
+      description: До 5 МБ, только в статусе picked_up. Версию заказа не меняет. Тип определяется по содержимому файла, не по заголовку.
       requestBody:
         required: true
         content:
@@ -121,6 +159,7 @@ paths:
           image/png: {schema: {type: string, format: binary}}
       responses:
         "200": {$ref: "#/components/responses/Order"}
+        "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
         "413": {$ref: "#/components/responses/Error"}
